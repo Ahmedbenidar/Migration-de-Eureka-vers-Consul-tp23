@@ -1,0 +1,78 @@
+version: "3.8"
+
+# Objectif 3 du TP : "base pour Docker Compose".
+# Ce fichier est le livrable de l'objectif de conteneurisation.
+# Il n'a pas pu etre execute dans l'environnement de ce TP (daemon Docker non demarre) :
+# voir la section "Ecarts par rapport a l'enonce" du README.
+
+services:
+
+  consul:
+    image: hashicorp/consul:1.19.2
+    container_name: consul
+    command: agent -dev -client=0.0.0.0 -ui
+    ports:
+      - "8500:8500"
+      - "8600:8600/udp"
+    healthcheck:
+      test: ["CMD", "consul", "members"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - msnet
+
+  client-service:
+    build: ./client-service
+    container_name: client-service
+    environment:
+      SPRING_CLOUD_CONSUL_HOST: consul
+      SPRING_CLOUD_CONSUL_PORT: 8500
+      # Dans un reseau Docker, on publie l'adresse du conteneur, pas 127.0.0.1
+      SPRING_CLOUD_CONSUL_DISCOVERY_IP_ADDRESS: client-service
+      SPRING_CLOUD_CONSUL_DISCOVERY_PREFER_IP_ADDRESS: "true"
+    ports:
+      - "8081:8081"
+    depends_on:
+      consul:
+        condition: service_healthy
+    networks:
+      - msnet
+
+  car-service:
+    build: ./car-service
+    container_name: car-service
+    environment:
+      SPRING_CLOUD_CONSUL_HOST: consul
+      SPRING_CLOUD_CONSUL_PORT: 8500
+      SPRING_CLOUD_CONSUL_DISCOVERY_IP_ADDRESS: car-service
+      SPRING_CLOUD_CONSUL_DISCOVERY_PREFER_IP_ADDRESS: "true"
+    ports:
+      - "8082:8082"
+    depends_on:
+      consul:
+        condition: service_healthy
+      client-service:
+        condition: service_started
+    networks:
+      - msnet
+
+  gateway:
+    build: ./gateway
+    container_name: gateway
+    environment:
+      SPRING_CLOUD_CONSUL_HOST: consul
+      SPRING_CLOUD_CONSUL_PORT: 8500
+      SPRING_CLOUD_CONSUL_DISCOVERY_IP_ADDRESS: gateway
+      SPRING_CLOUD_CONSUL_DISCOVERY_PREFER_IP_ADDRESS: "true"
+    ports:
+      - "8888:8888"
+    depends_on:
+      consul:
+        condition: service_healthy
+    networks:
+      - msnet
+
+networks:
+  msnet:
+    driver: bridge

@@ -1,0 +1,43 @@
+server:
+  port: 8888
+
+spring:
+  application:
+    name: SERVICE-GATEWAY
+  main:
+    # La Gateway doit rester reactive (Netty), mais le starter Consul peut
+    # tirer une configuration servlet : on force explicitement le mode reactive.
+    web-application-type: reactive
+  cloud:
+    consul:
+      host: localhost
+      port: 8500
+      discovery:
+        service-name: SERVICE-GATEWAY
+        health-check-path: /actuator/health
+        health-check-interval: 10s
+        prefer-ip-address: true
+        instance-id: ${spring.application.name}:${server.port}
+    discovery:
+      enabled: true
+    gateway:
+      discovery:
+        locator:
+          enabled: true
+          lower-case-service-id: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "health,info,gateway"
+  endpoint:
+    health:
+      show-details: "always"
+    gateway:
+      enabled: true
+
+logging:
+  level:
+    org.springframework.cloud.gateway: INFO
+    reactor.netty.http.client: INFO

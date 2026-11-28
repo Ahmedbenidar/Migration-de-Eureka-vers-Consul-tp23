@@ -1,0 +1,41 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: SERVICE-CLIENT
+  cloud:
+    consul:
+      host: localhost
+      port: 8500
+      discovery:
+        # Nom sous lequel le service est enregistre dans le catalogue Consul
+        service-name: SERVICE-CLIENT
+        # Le health check est un appel HTTP vers /actuator/health : il determine l'etat passing/critical
+        health-check-path: /actuator/health
+        health-check-interval: 10s
+        prefer-ip-address: true
+        instance-id: ${spring.application.name}:${server.port}
+  datasource:
+    # Le lab utilise MySQL (jdbc:mysql://localhost:3309/Micro_ClientDB) : voir README, ecart documente
+    url: jdbc:h2:mem:clientservicedb;DB_CLOSE_DELAY=-1;MODE=MySQL;DATABASE_TO_LOWER=TRUE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    database-platform: org.hibernate.dialect.H2Dialect
+  h2:
+    console:
+      enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "health,info"
+  endpoint:
+    health:
+      show-details: "always"

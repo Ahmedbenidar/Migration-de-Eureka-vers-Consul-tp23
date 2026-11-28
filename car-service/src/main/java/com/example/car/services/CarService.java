@@ -1,0 +1,64 @@
+package com.example.car.services;
+
+import com.example.car.entities.Car;
+import com.example.car.models.CarResponse;
+import com.example.car.models.Client;
+import com.example.car.repositories.CarRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestTemplate;
+
+import java.util.List;
+import java.util.stream.Collectors;
+
+@Service
+public class CarService {
+
+    @Autowired
+    private CarRepository carRepository;
+
+    @Autowired
+    private RestTemplate restTemplate;
+
+    /**
+     * URL logique : l'hote SERVICE-CLIENT est resolu dynamiquement par Consul
+     * (@LoadBalanced + ConsulDiscoveryClient). Aucun port ni IP n'est code ici.
+     */
+    private static final String CLIENT_SERVICE_URL =
+            "http://SERVICE-CLIENT/api/client/";
+
+    private static final String DISCOVERY_NAME = "Consul";
+
+    public List<CarResponse> findAll() {
+        return carRepository.findAll().stream()
+                .map(this::mapToCarResponse)
+                .collect(Collectors.toList());
+    }
+
+    public CarResponse findById(Long id) throws Exception {
+        Car car = carRepository.findById(id)
+                .orElseThrow(() -> new Exception("Voiture non trouvee avec l'ID: " + id));
+        return mapToCarResponse(car);
+    }
+
+    private CarResponse mapToCarResponse(Car car) {
+        Client client = null;
+        try {
+            client = restTemplate.getForObject(
+                    CLIENT_SERVICE_URL + car.getClient_id(),
+                    Client.class);
+        } catch (Exception e) {
+            // Un client injoignable ne doit pas faire echouer toute la requete
+            System.err.println("Erreur lors de la recuperation du client: " + e.getMessage());
+        }
+
+        return CarResponse.builder()
+                .id(car.getId())
+                .brand(car.getBrand())
+                .model(car.getModel())
+                .matricule(car.getMatricule())
+                .client(client)
+                .sourceDiscovery(DISCOVERY_NAME)
+                .build();
+    }
+}
